@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>معلّمي الذكي — سبورة تفاعلية بالعربية</title>
+  <meta name="description" content="نسخة تجريبية: معلم صوتي عربي وسبورة تفاعلية RTL مع تظليل متزامن ومقاطعة فورية." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">✎</div>
+      <div>
+        <h1>معلّمي الذكي</h1>
+        <p>سبورة تفاعلية بالعربية · نسخة تجريبية</p>
+      </div>
+    </div>
+    <div class="lesson-chip">الأحياء · الجهاز التنفسي وتبادل الغازات</div>
+  </header>
+
+  <main class="layout">
+    <!-- السبورة: تُبنى عناصرها تدريجياً من سيناريو الدرس في lesson.js -->
+    <section class="board-wrap" aria-label="السبورة التفاعلية">
+      <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+      <div id="board" class="board">
+        <div id="pointer" class="pointer" aria-hidden="true"></div>
+        <div id="boardContent" class="board-content"></div>
+        <div id="detour" class="detour" hidden></div>
+      </div>
+      <p class="hint">اضغط على أي عنصر في السبورة لتسأل عنه، أو قاطع المعلّم في أي لحظة.</p>
+    </section>
+
+    <!-- لوحة الشرح والتحكم -->
+    <aside class="panel">
+      <div class="teacher">
+        <div class="avatar" aria-hidden="true">🎓</div>
+        <div>
+          <div class="teacher-name">المعلّم</div>
+          <div id="stateLabel" class="state">جاهز للبدء</div>
+        </div>
+        <span id="beatLabel" class="beat-label"></span>
+      </div>
+
+      <p id="narration" class="narration">اضغط «ابدأ الدرس» وسأشرح لك خطوة بخطوة، وأرسم على السبورة أثناء الكلام.</p>
+
+      <div class="controls">
+        <button id="playBtn" class="btn primary" type="button">▶ ابدأ الدرس</button>
+        <button id="prevBtn" class="btn" type="button" aria-label="الخطوة السابقة">السابق</button>
+        <button id="nextBtn" class="btn" type="button" aria-label="الخطوة التالية">التالي</button>
+        <button id="restartBtn" class="btn" type="button">من البداية</button>
+      </div>
+
+      <button id="bargeBtn" class="btn barge" type="button">✋ قاطع / تحدّث الآن</button>
+
+      <form id="askForm" class="ask">
+        <label for="question">اسأل المعلّم</label>
+        <div class="ask-row">
+          <input id="question" type="text" placeholder="مثال: ما وظيفة الحويصلات الهوائية؟" autocomplete="off" />
+          <button class="btn primary" type="submit">اسأل</button>
+        </div>
+        <div id="contextChip" class="context-chip" hidden></div>
+      </form>
+
+      <button id="resumeBtn" class="btn resume" type="button" hidden>↩ أكمل الدرس من حيث توقفنا</button>
+    </aside>
+  </main>
+
+  <footer class="footer">MVP تجريبي — الصوت من متصفحك (Web Speech API). الخطوة التالية: صوت لحظي عبر LiveKit ونموذج لغوي حقيقي.</footer>
+
+  <script src="lesson.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
