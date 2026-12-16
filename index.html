@@ -1,77 +1,1161 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>معلّمي الذكي — سبورة تفاعلية بالعربية</title>
-  <meta name="description" content="نسخة تجريبية: معلم صوتي عربي وسبورة تفاعلية RTL مع تظليل متزامن ومقاطعة فورية." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Cairo:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>نموذج سبورة معلّمي الذكي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e9eef5; --ink:#16324f; --muted:#5b7186;
+    --accent:#0f766e; --accent2:#e0654a; --amber:#d97706;
+    --card:#ffffff; --line:#d7e0ea;
+    --board:#fffdf6; --board-ink:#1e3a5f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0c1420; --ink:#e6eef7; --muted:#93a7bc; --card:#14202f; --line:#24344a; }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; overflow-x:hidden; }
+  body{
+    font-family:"IBM Plex Sans Arabic", system-ui, sans-serif;
+    background:var(--bg); color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button{ font-family:inherit; cursor:pointer; min-height:2.75rem; }
+  .wrap{ max-width:1020px; margin:0 auto; padding:14px 14px 28px; }
+
+  /* ---------- top bar ---------- */
+  .topbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .lesson-chip{
+    display:inline-flex; align-items:center; gap:8px;
+    background:var(--card); border:1px solid var(--line); border-radius:999px;
+    padding:6px 14px; font-weight:600; font-size:.95rem;
+  }
+  .lesson-chip .dot{ width:9px; height:9px; border-radius:50%; background:var(--accent); }
+  .step-label{ color:var(--muted); font-size:.9rem; margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+  .progress{ height:8px; background:var(--line); border-radius:99px; overflow:hidden; margin-bottom:12px; }
+  .progress > div{ height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#14b8a6); border-radius:99px; transition:width .6s ease; }
+
+  /* ---------- board ---------- */
+  .board{
+    position:relative; overflow:hidden;
+    background:
+      radial-gradient(circle, rgba(30,58,95,.10) 1.3px, transparent 1.4px) 0 0/26px 26px,
+      var(--board);
+    border:2px solid rgba(30,58,95,.55);
+    border-radius:26px;
+    box-shadow:0 18px 44px rgba(15,35,60,.18), inset 0 0 0 6px rgba(255,255,255,.5);
+    height:min(68vh, 640px); min-height:480px;
+    color:var(--board-ink);
+  }
+  @media (max-width:640px){ .board{ height:64vh; min-height:470px; border-radius:20px; } }
+  .scene{
+    position:absolute; inset:0; padding:22px 20px 14px;
+    display:flex; flex-direction:column; align-items:center;
+    opacity:0; transform:translateY(26px) scale(.985);
+    pointer-events:none; transition:opacity .55s ease, transform .55s ease;
+  }
+  .scene.active{ opacity:1; transform:none; pointer-events:auto; }
+  .scene svg.stage{ flex:1; width:100%; min-height:0; }
+  .hand{ font-family:"Aref Ruqaa", serif; }
+
+  /* title writing reveal */
+  .title-wrap{ text-align:center; position:relative; padding-top:2px; }
+  .lesson-title{
+    font-family:"Aref Ruqaa", serif; font-weight:700;
+    font-size:clamp(2.5rem, 9vw, 4.2rem); line-height:1.25; margin:0; color:var(--board-ink);
+    clip-path:inset(0 0 0 100%);
+  }
+  .lesson-sub{
+    font-family:"Aref Ruqaa", serif; font-size:clamp(1.15rem,4.4vw,1.7rem);
+    color:var(--accent); margin:2px 0 0; opacity:0; transform:translateY(8px);
+    transition:opacity .5s ease, transform .5s ease;
+  }
+  .lesson-sub.shown{ opacity:1; transform:none; }
+  .scene-title{
+    font-family:"Aref Ruqaa", serif; font-weight:700; text-align:center;
+    font-size:clamp(1.7rem,6.4vw,2.7rem); line-height:1.3; margin:0 0 6px; color:var(--board-ink);
+    opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease;
+  }
+  .scene-title.shown{ opacity:1; transform:none; }
+  .scene-title .hl-word{ color:var(--accent2); }
+
+  /* svg pieces */
+  .pop{ opacity:0; transform:scale(.82); transform-box:fill-box; transform-origin:center;
+        transition:opacity .45s ease, transform .45s cubic-bezier(.2,1.4,.4,1); }
+  .pop.shown{ opacity:1; transform:scale(1); }
+  .fade{ opacity:0; transition:opacity .55s ease; }
+  .fade.shown{ opacity:1; }
+  .org{ cursor:pointer; }
+  .org .halo{ opacity:0; transition:opacity .35s ease; }
+  .org.hl .halo{ opacity:1; }
+  .org.hl{ filter:drop-shadow(0 0 10px rgba(217,119,6,.75)); }
+  .lbl{ font-family:"IBM Plex Sans Arabic",sans-serif; font-weight:700; fill:var(--board-ink);
+        paint-order:stroke; stroke:var(--board); stroke-width:5px; stroke-linejoin:round; }
+  .box-title{ font-family:"Aref Ruqaa",serif; font-weight:700; fill:var(--board-ink); }
+  .box-sub{ font-family:"IBM Plex Sans Arabic",sans-serif; font-weight:600; fill:#4c647c; }
+
+  /* comparison table */
+  .table-holder{ flex:1; width:100%; display:flex; align-items:flex-start; justify-content:center; padding-top:10px; }
+  table.cmp{ border-collapse:separate; border-spacing:0; width:min(760px,100%); font-size:clamp(.92rem,3.6vw,1.2rem); }
+  table.cmp th, table.cmp td{
+    padding:13px 10px; text-align:center; border:2.2px solid rgba(30,58,95,.75);
+    background:rgba(255,255,255,.72); line-height:1.45;
+    opacity:0; transform:translateY(10px) scale(.96);
+    transition:opacity .4s ease, transform .4s cubic-bezier(.2,1.3,.4,1), background .3s ease;
+  }
+  table.cmp th{ font-family:"Aref Ruqaa",serif; font-size:1.18em; }
+  table.cmp th.c-plant{ background:#dcf2e3; color:#14532d; }
+  table.cmp th.c-animal{ background:#fde4dc; color:#7c2d12; }
+  table.cmp th.c-head{ background:#e3ecf7; }
+  table.cmp td.row-name{ font-weight:700; background:#f4ecd8; }
+  table.cmp .shown{ opacity:1; transform:none; }
+  table.cmp td.cell-hl{ background:#fff3c4 !important; }
+  .mark-yes{ color:#15803d; font-weight:700; }
+  .mark-no{ color:#c2410c; font-weight:700; }
+  /* sketchy corners */
+  table.cmp tr:first-child th:first-child{ border-start-start-radius:16px 10px; }
+  table.cmp tr:first-child th:last-child{ border-start-end-radius:10px 16px; }
+  table.cmp tr:last-child td:first-child{ border-end-start-radius:10px 16px; }
+  table.cmp tr:last-child td:last-child{ border-end-end-radius:16px 10px; }
+  .summary-strip{
+    margin-top:14px; font-family:"Aref Ruqaa",serif; font-size:clamp(1.05rem,4.2vw,1.45rem);
+    color:var(--accent); text-align:center; opacity:0; transform:translateY(8px);
+    transition:opacity .5s ease, transform .5s ease;
+  }
+  .summary-strip.shown{ opacity:1; transform:none; }
+
+  /* pen */
+  #pen{
+    position:absolute; width:54px; height:54px; z-index:30; pointer-events:none;
+    opacity:0; transition:opacity .3s ease;
+    filter:drop-shadow(0 6px 8px rgba(15,35,60,.35));
+    will-change:transform;
+  }
+  #pen.on{ opacity:1; }
+
+  /* start overlay */
+  .overlay{
+    position:absolute; inset:0; z-index:40; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px;
+    background:linear-gradient(180deg, rgba(255,253,246,.55), rgba(255,253,246,.88));
+    transition:opacity .5s ease;
+  }
+  .overlay.hide{ opacity:0; pointer-events:none; visibility:hidden; transition:opacity .5s ease, visibility 0s linear .5s; }
+  .overlay h1{ font-family:"Aref Ruqaa",serif; font-size:clamp(2rem,8vw,3.4rem); margin:0; line-height:1.3; }
+  .overlay p{ margin:0; color:#48617c; font-size:1.02rem; max-width:440px; line-height:1.7; }
+  .big-play{
+    display:inline-flex; align-items:center; gap:12px; border:none; border-radius:999px;
+    background:var(--accent); color:#fff; font-size:1.2rem; font-weight:700;
+    padding:14px 34px; box-shadow:0 12px 28px rgba(15,118,110,.4);
+    transition:transform .15s ease, background .2s ease;
+  }
+  .big-play:active{ transform:scale(.96); }
+  .big-play svg{ width:24px; height:24px; fill:#fff; }
+  .overlay .hint{ font-size:.88rem; color:#71879c; }
+
+  /* question / info panel */
+  .panel{
+    position:absolute; inset-inline:12px; bottom:12px; z-index:50;
+    background:#fff; color:var(--board-ink); border:2px solid rgba(30,58,95,.5);
+    border-radius:20px; padding:16px; box-shadow:0 18px 40px rgba(15,35,60,.3);
+    display:none; max-height:78%; overflow:auto;
+  }
+  .panel.open{ display:block; animation:panelIn .35s ease; }
+  @keyframes panelIn{ from{ transform:translateY(24px); opacity:0; } to{ transform:none; opacity:1; } }
+  .panel h2{ margin:0 0 6px; font-family:"Aref Ruqaa",serif; font-size:1.45rem; }
+  .panel .answer{ margin:0; line-height:1.85; font-size:1rem; color:#2c4a68; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .chip{
+    border:1.6px solid var(--accent); color:var(--accent); background:#ecfdf5;
+    border-radius:999px; padding:8px 14px; font-weight:600; font-size:.92rem;
+  }
+  .chip:active{ background:#d1fae5; }
+  .ask-row{ display:flex; gap:8px; margin-top:10px; }
+  .ask-row input{
+    flex:1; min-width:0; border:1.6px solid #b9c9da; border-radius:14px;
+    padding:10px 14px; font-family:inherit; font-size:1rem; color:var(--board-ink); background:#fbfdff;
+  }
+  .ask-row button{
+    border:none; border-radius:14px; background:var(--board-ink); color:#fff;
+    font-weight:700; padding:10px 20px;
+  }
+  .resume-btn{
+    position:sticky; bottom:0;
+    width:100%; margin-top:14px; border:none; border-radius:14px;
+    background:var(--accent); color:#fff; font-weight:700; font-size:1.05rem; padding:13px;
+  }
+
+  /* caption */
+  .caption{
+    margin-top:12px; background:#16324f; color:#eaf2fa; border-radius:16px;
+    padding:13px 18px; font-size:clamp(1rem,4vw,1.18rem); line-height:1.8; min-height:58px;
+    box-shadow:0 8px 22px rgba(15,35,60,.22); overflow-wrap:break-word;
+  }
+  @media (prefers-color-scheme: dark){ .caption{ background:#1b2c42; } }
+  .caption .w{ opacity:.45; transition:opacity .2s ease, color .2s ease; }
+  .caption .w.said{ opacity:1; }
+  .caption .w.now{ opacity:1; color:#fcd34d; font-weight:700; }
+  .caption .placeholder{ opacity:.65; }
+  .audio-note{
+    margin-top:10px; background:#fff7ed; color:#9a3412; border:1.6px solid #fdba74;
+    border-radius:14px; padding:10px 14px; font-size:.92rem; line-height:1.7;
+  }
+  @media (prefers-color-scheme: dark){ .audio-note{ background:#2a1c10; color:#fdba74; } }
+
+  /* controls */
+  .controls{ display:flex; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .ctl{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border:1.6px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:999px; padding:10px 18px; font-weight:600; font-size:.98rem;
+    transition:transform .12s ease, background .2s ease;
+  }
+  .ctl:active{ transform:scale(.96); }
+  .ctl svg{ width:20px; height:20px; fill:currentColor; flex:none; }
+  .ctl.main{ background:var(--accent); border-color:var(--accent); color:#fff; padding:12px 26px; font-size:1.05rem; }
+  .ctl.interrupt{ background:#fff7ed; border-color:#fdba74; color:#9a3412; font-weight:700; }
+  @media (prefers-color-scheme: dark){ .ctl.interrupt{ background:#2a1c10; } }
+  .ctl[disabled]{ opacity:.45; pointer-events:none; }
+  .controls .spacer{ flex:1; }
+  .tap-hint{ text-align:center; color:var(--muted); font-size:.9rem; margin-top:12px; line-height:1.7; }
+
+  @media (prefers-reduced-motion: reduce){
+    .scene, .pop, .fade, table.cmp th, table.cmp td, .panel, .overlay{ transition:none !important; }
+  }
+</style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">✎</div>
-      <div>
-        <h1>معلّمي الذكي</h1>
-        <p>سبورة تفاعلية بالعربية · نسخة تجريبية</p>
-      </div>
-    </div>
-    <div class="lesson-chip">الأحياء · الجهاز التنفسي وتبادل الغازات</div>
-  </header>
+<div class="wrap">
 
-  <main class="layout">
-    <!-- السبورة: تُبنى عناصرها تدريجياً من سيناريو الدرس في lesson.js -->
-    <section class="board-wrap" aria-label="السبورة التفاعلية">
-      <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
-      <div id="board" class="board">
-        <div id="pointer" class="pointer" aria-hidden="true"></div>
-        <div id="boardContent" class="board-content"></div>
-        <div id="detour" class="detour" hidden></div>
+  <div class="topbar">
+    <span class="lesson-chip"><span class="dot"></span> الأحياء · درس الخلية</span>
+    <span class="step-label" id="stepLabel">جاهز للبدء</span>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="progressBar"></div></div>
+
+  <div class="board" id="board">
+
+    <!-- ===== Scene A : title + tree ===== -->
+    <section class="scene active" id="sceneA" aria-label="مخطط مكونات الخلية">
+      <div class="title-wrap">
+        <h2 class="lesson-title" id="lessonTitle">الخلية</h2>
+        <p class="lesson-sub" id="lessonSub">وحدة بناء الكائن الحي</p>
       </div>
-      <p class="hint">اضغط على أي عنصر في السبورة لتسأل عنه، أو قاطع المعلّم في أي لحظة.</p>
+      <svg class="stage" id="treeSvg" viewBox="0 0 800 470" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مخطط شجري: الخلية تتكون من النواة والسيتوبلازم والغشاء الخلوي">
+        <defs>
+          <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/>
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5"/>
+          </filter>
+        </defs>
+
+        <!-- connectors (drawn one by one) -->
+        <path class="draw" id="linkNucleus" d="M400 118 L400 196 L648 196 L648 288" fill="none" stroke="#1e3a5f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)"/>
+        <path class="draw" id="linkCyto"    d="M400 118 L400 288" fill="none" stroke="#1e3a5f" stroke-width="4" stroke-linecap="round" filter="url(#rough)"/>
+        <path class="draw" id="linkMembrane" d="M400 118 L400 196 L152 196 L152 288" fill="none" stroke="#1e3a5f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" filter="url(#rough)"/>
+        <circle class="fade" id="jointDot" cx="400" cy="196" r="7" fill="#1e3a5f"/>
+
+        <!-- root box -->
+        <g class="pop" id="boxRoot">
+          <rect x="292" y="26" width="216" height="92" rx="20" fill="#e3ecf7" stroke="#1e3a5f" stroke-width="4" filter="url(#rough)"/>
+          <text class="box-title" x="400" y="72" text-anchor="middle" font-size="44">الخلية</text>
+          <text class="box-sub" x="400" y="102" text-anchor="middle" font-size="21">أصغر وحدة حيّة</text>
+        </g>
+
+        <!-- child: nucleus (right, first in RTL) -->
+        <g class="pop" id="boxNucleus">
+          <rect x="542" y="288" width="212" height="128" rx="20" fill="#ece4fb" stroke="#6d4fc2" stroke-width="4" filter="url(#rough)"/>
+          <circle cx="648" cy="330" r="19" fill="#cdbcf2" stroke="#6d4fc2" stroke-width="3.5"/>
+          <circle cx="648" cy="330" r="7.5" fill="#6d4fc2"/>
+          <text class="box-title" x="648" y="382" text-anchor="middle" font-size="36">النواة</text>
+          <text class="box-sub" x="648" y="407" text-anchor="middle" font-size="20">مركز التحكّم</text>
+        </g>
+
+        <!-- child: cytoplasm -->
+        <g class="pop" id="boxCyto">
+          <rect x="294" y="288" width="212" height="128" rx="20" fill="#dcf2e3" stroke="#15803d" stroke-width="4" filter="url(#rough)"/>
+          <g fill="#15803d">
+            <circle cx="368" cy="322" r="6"/><circle cx="402" cy="338" r="5"/><circle cx="434" cy="320" r="6.5"/>
+            <circle cx="384" cy="348" r="4.5"/><circle cx="420" cy="350" r="4.5"/>
+          </g>
+          <text class="box-title" x="400" y="382" text-anchor="middle" font-size="36">السيتوبلازم</text>
+          <text class="box-sub" x="400" y="407" text-anchor="middle" font-size="20">وسط التفاعلات</text>
+        </g>
+
+        <!-- child: membrane -->
+        <g class="pop" id="boxMembrane">
+          <rect x="46" y="288" width="212" height="128" rx="20" fill="#fde4dc" stroke="#c2410c" stroke-width="4" filter="url(#rough)"/>
+          <path d="M92 332 q14 -16 28 0 q14 16 28 0 q14 -16 28 0 q14 16 28 0" fill="none" stroke="#c2410c" stroke-width="4.5" stroke-linecap="round"/>
+          <text class="box-title" x="152" y="382" text-anchor="middle" font-size="34">الغشاء الخلوي</text>
+          <text class="box-sub" x="152" y="407" text-anchor="middle" font-size="20">حارس الخلية</text>
+        </g>
+      </svg>
     </section>
 
-    <!-- لوحة الشرح والتحكم -->
-    <aside class="panel">
-      <div class="teacher">
-        <div class="avatar" aria-hidden="true">🎓</div>
-        <div>
-          <div class="teacher-name">المعلّم</div>
-          <div id="stateLabel" class="state">جاهز للبدء</div>
-        </div>
-        <span id="beatLabel" class="beat-label"></span>
+    <!-- ===== Scene B : comparison table ===== -->
+    <section class="scene" id="sceneB" aria-label="جدول مقارنة بين الخلية النباتية والحيوانية">
+      <h2 class="scene-title" id="tableTitle">خلية <span class="hl-word">نباتية</span> أم <span class="hl-word">حيوانية</span>؟</h2>
+      <div class="table-holder">
+        <table class="cmp" id="cmpTable" aria-label="مقارنة بين الخلية النباتية والخلية الحيوانية">
+          <tr>
+            <th class="c-head" data-cell>وجه المقارنة</th>
+            <th class="c-plant" data-cell>النباتية</th>
+            <th class="c-animal" data-cell>الحيوانية</th>
+          </tr>
+          <tr data-row>
+            <td class="row-name" data-cell>الجدار الخلوي</td>
+            <td data-cell><span class="mark-yes">✓</span> موجود، يعطيها صلابة</td>
+            <td data-cell><span class="mark-no">✕</span> غير موجود</td>
+          </tr>
+          <tr data-row>
+            <td class="row-name" data-cell>البلاستيدات الخضراء</td>
+            <td data-cell><span class="mark-yes">✓</span> موجودة، تصنع الغذاء</td>
+            <td data-cell><span class="mark-no">✕</span> غير موجودة</td>
+          </tr>
+          <tr data-row>
+            <td class="row-name" data-cell>الفجوة العصارية</td>
+            <td data-cell>كبيرة واحدة</td>
+            <td data-cell>صغيرة أو غائبة</td>
+          </tr>
+          <tr data-row>
+            <td class="row-name" data-cell>الشكل</td>
+            <td data-cell>ثابت ومنتظم</td>
+            <td data-cell>متغيّر ومرن</td>
+          </tr>
+        </table>
       </div>
+      <p class="summary-strip" id="tableSummary">النباتية تصنع غذاءها بنفسها، والحيوانية تحصل عليه من الخارج</p>
+    </section>
 
-      <p id="narration" class="narration">اضغط «ابدأ الدرس» وسأشرح لك خطوة بخطوة، وأرسم على السبورة أثناء الكلام.</p>
+    <!-- ===== Scene C : the cell ===== -->
+    <section class="scene" id="sceneC" aria-label="رسم الخلية وعضيّاتها">
+      <h2 class="scene-title" id="cellTitle">جولة داخل الخلية</h2>
+      <svg class="stage" id="cellSvg" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="رسم خلية حيوانية يوضح النواة والميتوكوندريا وجهاز جولجي والفجوة والغشاء الخلوي">
+        <defs>
+          <radialGradient id="cytoGrad" cx="45%" cy="42%" r="75%">
+            <stop offset="0%" stop-color="#fdf6e0"/>
+            <stop offset="55%" stop-color="#e9f6ec"/>
+            <stop offset="100%" stop-color="#d3ecdd"/>
+          </radialGradient>
+          <radialGradient id="nucGrad" cx="42%" cy="38%" r="75%">
+            <stop offset="0%" stop-color="#e6dcfb"/>
+            <stop offset="100%" stop-color="#bda6ee"/>
+          </radialGradient>
+        </defs>
 
-      <div class="controls">
-        <button id="playBtn" class="btn primary" type="button">▶ ابدأ الدرس</button>
-        <button id="prevBtn" class="btn" type="button" aria-label="الخطوة السابقة">السابق</button>
-        <button id="nextBtn" class="btn" type="button" aria-label="الخطوة التالية">التالي</button>
-        <button id="restartBtn" class="btn" type="button">من البداية</button>
+        <!-- membrane + cytoplasm -->
+        <g class="org" id="orgMembrane" data-org="membrane">
+          <path id="membranePath" d="M402 52 C566 34 716 132 734 272 C750 404 628 516 438 524 C256 532 96 462 72 326 C50 196 224 72 402 52 Z"
+                fill="url(#cytoGrad)" stroke="#0f766e" stroke-width="7" stroke-linecap="round" filter="url(#rough)"/>
+          <path id="membraneInner" d="M402 74 C548 58 688 146 704 272 C718 388 612 490 438 497 C272 504 122 444 100 322 C80 206 238 92 402 74 Z"
+                fill="none" stroke="#0f766e" stroke-width="2.4" stroke-dasharray="3 9" stroke-linecap="round" opacity="0" style="transition:opacity .8s ease"/>
+        </g>
+
+        <!-- endoplasmic reticulum -->
+        <g class="org pop" id="orgER" data-org="er" fill="none" stroke="#0e7490" stroke-width="9" stroke-linecap="round" opacity=".9">
+          <path d="M300 168 q60 -34 128 -22 q74 12 96 58"/>
+          <path d="M286 214 q58 -30 122 -18 q70 12 94 54" stroke="#0891b2"/>
+          <path d="M300 392 q66 30 138 16 q66 -12 92 -52" stroke="#0891b2"/>
+          <path d="M322 428 q60 24 122 12 q58 -10 84 -44"/>
+        </g>
+
+        <!-- nucleus -->
+        <g class="org pop" id="orgNucleus" data-org="nucleus">
+          <circle class="halo" cx="462" cy="282" r="118" fill="none" stroke="#d97706" stroke-width="6" stroke-dasharray="10 12" stroke-linecap="round"/>
+          <circle cx="462" cy="282" r="98" fill="url(#nucGrad)" stroke="#6d4fc2" stroke-width="5"/>
+          <circle cx="462" cy="282" r="84" fill="none" stroke="#6d4fc2" stroke-width="2.2" stroke-dasharray="4 8" opacity=".7"/>
+          <path d="M404 238 q26 -20 44 2 q20 24 46 8 q28 -16 44 6 M398 306 q30 18 52 -2 q24 -22 50 -6 q22 14 40 -4 M430 356 q24 -16 44 0 q18 14 38 2"
+                fill="none" stroke="#6d4fc2" stroke-width="4" stroke-linecap="round" opacity=".75"/>
+          <circle cx="486" cy="262" r="27" fill="#6d4fc2"/>
+          <circle cx="478" cy="254" r="8" fill="#a78bfa"/>
+        </g>
+
+        <!-- mitochondria -->
+        <g class="org pop" id="orgMito" data-org="mito">
+          <g transform="translate(618 168) rotate(24)">
+            <ellipse class="halo" cx="0" cy="0" rx="92" ry="58" fill="none" stroke="#d97706" stroke-width="6" stroke-dasharray="10 12" stroke-linecap="round"/>
+            <path d="M-72 0 C-72 -34 -32 -50 10 -46 C56 -42 80 -18 76 4 C72 32 34 48 -10 46 C-50 44 -72 30 -72 0 Z" fill="#f8c3ae" stroke="#c2410c" stroke-width="5"/>
+            <path d="M-52 2 q12 -22 26 -4 q13 17 27 -2 q13 -18 27 -2 q12 14 24 0" fill="none" stroke="#c2410c" stroke-width="4.5" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(196 300) rotate(-32) scale(.82)">
+            <path d="M-72 0 C-72 -34 -32 -50 10 -46 C56 -42 80 -18 76 4 C72 32 34 48 -10 46 C-50 44 -72 30 -72 0 Z" fill="#f8c3ae" stroke="#c2410c" stroke-width="5"/>
+            <path d="M-52 2 q12 -22 26 -4 q13 17 27 -2 q13 -18 27 -2 q12 14 24 0" fill="none" stroke="#c2410c" stroke-width="4.5" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(600 428) rotate(-14) scale(.9)">
+            <path d="M-72 0 C-72 -34 -32 -50 10 -46 C56 -42 80 -18 76 4 C72 32 34 48 -10 46 C-50 44 -72 30 -72 0 Z" fill="#f8c3ae" stroke="#c2410c" stroke-width="5"/>
+            <path d="M-52 2 q12 -22 26 -4 q13 17 27 -2 q13 -18 27 -2 q12 14 24 0" fill="none" stroke="#c2410c" stroke-width="4.5" stroke-linecap="round"/>
+          </g>
+        </g>
+
+        <!-- Golgi -->
+        <g class="org pop" id="orgGolgi" data-org="golgi" fill="none" stroke="#b45309" stroke-width="10" stroke-linecap="round">
+          <path d="M148 150 q52 -30 108 -6"/>
+          <path d="M156 182 q46 -26 96 -6" stroke="#d97706"/>
+          <path d="M168 212 q38 -20 78 -4" stroke="#f59e0b"/>
+          <circle cx="272" cy="140" r="11" fill="#f59e0b" stroke="none"/>
+          <circle cx="128" cy="196" r="9" fill="#d97706" stroke="none"/>
+        </g>
+
+        <!-- vacuole + lysosome + ribosomes -->
+        <g class="org pop" id="orgVacuole" data-org="vacuole">
+          <ellipse cx="252" cy="424" rx="84" ry="56" fill="#bae6fd" stroke="#0284c7" stroke-width="4.5" opacity=".92"/>
+          <ellipse cx="226" cy="406" rx="30" ry="16" fill="#e0f2fe" opacity=".9"/>
+        </g>
+        <g class="fade" id="ribosomes" fill="#475569">
+          <circle cx="330" cy="150" r="5.5"/><circle cx="560" cy="330" r="5.5"/><circle cx="300" cy="470" r="5.5"/>
+          <circle cx="660" cy="300" r="5.5"/><circle cx="180" cy="240" r="5"/><circle cx="520" cy="462" r="5"/>
+          <circle cx="392" cy="120" r="5"/><circle cx="640" cy="500" r="0"/>
+          <circle class="org" data-org="lysosome" cx="452" cy="452" r="24" fill="#fda4af" stroke="#be123c" stroke-width="4"/>
+          <circle cx="444" cy="444" r="6" fill="#fff1f2"/>
+        </g>
+
+        <!-- labels -->
+        <g id="cellLabels" class="fade" font-size="29">
+          <path d="M470 128 L464 178" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="470" y="112" text-anchor="middle">النواة</text>
+
+          <path d="M664 96 L640 128" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="676" y="84" text-anchor="middle">الميتوكوندريا</text>
+
+          <path d="M196 96 L202 128" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="196" y="82" text-anchor="middle">جهاز جولجي</text>
+
+          <path d="M112 262 L86 292" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="128" y="248" text-anchor="middle">الغشاء الخلوي</text>
+
+          <path d="M252 500 L252 484" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="252" y="536" text-anchor="middle">الفجوة</text>
+
+          <path d="M560 520 L556 492" stroke="#1e3a5f" stroke-width="3" stroke-linecap="round"/>
+          <text class="lbl" x="566" y="548" text-anchor="middle">السيتوبلازم</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- pen -->
+    <div id="pen" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="54" height="54">
+        <g transform="rotate(38 32 32)">
+          <rect x="24" y="4" width="16" height="34" rx="6" fill="#16324f"/>
+          <rect x="24" y="4" width="16" height="10" rx="5" fill="#e0654a"/>
+          <path d="M24 38 L40 38 L32 58 Z" fill="#f4ecd8" stroke="#16324f" stroke-width="2.4" stroke-linejoin="round"/>
+          <path d="M29.5 50 L34.5 50 L32 58 Z" fill="#16324f"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- question / info panel -->
+    <div class="panel" id="panel" role="dialog" aria-label="اسأل المعلّم">
+      <h2 id="panelTitle">تفضّل، اسألني</h2>
+      <p class="answer" id="panelAnswer">أوقفتُ الدرس عند نفس النقطة. اسأل عن أي شيء في درس الخلية، وسنكمل من حيث توقفنا.</p>
+      <div class="chips" id="panelChips">
+        <button class="chip" type="button">ما وظيفة الميتوكوندريا؟</button>
+        <button class="chip" type="button">لماذا النواة مهمة؟</button>
+        <button class="chip" type="button">ما الفرق بين الخلية النباتية والحيوانية؟</button>
+        <button class="chip" type="button">ماذا يفعل الغشاء الخلوي؟</button>
       </div>
-
-      <button id="bargeBtn" class="btn barge" type="button">✋ قاطع / تحدّث الآن</button>
-
-      <form id="askForm" class="ask">
-        <label for="question">اسأل المعلّم</label>
-        <div class="ask-row">
-          <input id="question" type="text" placeholder="مثال: ما وظيفة الحويصلات الهوائية؟" autocomplete="off" />
-          <button class="btn primary" type="submit">اسأل</button>
-        </div>
-        <div id="contextChip" class="context-chip" hidden></div>
+      <form class="ask-row" id="askForm">
+        <input id="askInput" type="text" placeholder="اكتب سؤالك هنا…" autocomplete="off" aria-label="اكتب سؤالك" />
+        <button type="submit">اسأل</button>
       </form>
+      <button class="resume-btn" id="resumeBtn" type="button">أكمل الدرس من نفس النقطة</button>
+    </div>
 
-      <button id="resumeBtn" class="btn resume" type="button" hidden>↩ أكمل الدرس من حيث توقفنا</button>
-    </aside>
-  </main>
+    <!-- start overlay -->
+    <div class="overlay" id="overlay">
+      <h1>الخلية ومكوّناتها</h1>
+      <p>درس قصير يُرسم أمامك خطوة بخطوة على السبورة، مع شرح صوتي. قاطعني في أي لحظة واسأل، وسنكمل من نفس النقطة.</p>
+      <button class="big-play" id="bigPlay" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+        ابدأ الدرس
+      </button>
+      <span class="hint">الشرح بصوت عربي مسجّل داخل الدرس · فعّل صوت الهاتف · نحو دقيقتين</span>
+    </div>
+  </div>
 
-  <footer class="footer">MVP تجريبي — الصوت من متصفحك (Web Speech API). الخطوة التالية: صوت لحظي عبر LiveKit ونموذج لغوي حقيقي.</footer>
+  <div class="caption" id="caption" aria-live="polite"><span class="placeholder">سيظهر هنا نص الشرح كلمةً كلمة مع الصوت…</span></div>
+  <div class="audio-note" id="audioNote" role="status" hidden>تعذّر تشغيل التسجيل الصوتي، فاستُخدم صوت الجهاز احتياطاً. أعد تشغيل الدرس لتسمع التسجيل.</div>
+  <audio id="voiceAudio" preload="auto"></audio>
 
-  <script src="lesson.js"></script>
-  <script src="app.js"></script>
+  <div class="controls">
+    <button class="ctl main" id="playBtn" type="button" aria-label="تشغيل أو إيقاف مؤقت">
+      <svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+      <span id="playLabel">تشغيل</span>
+    </button>
+    <button class="ctl interrupt" id="interruptBtn" type="button" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 2.4-1.2 4.2-2.6 5.6-.9.9-1.4 2-1.4 3.4H9c0-1.4-.5-2.5-1.4-3.4C6.2 13.2 5 11.4 5 9a7 7 0 0 1 7-7zm-3 18h6v1.2a1.8 1.8 0 0 1-1.8 1.8h-2.4A1.8 1.8 0 0 1 9 21.2z"/></svg>
+      قاطع / تحدّث الآن
+    </button>
+    <span class="spacer"></span>
+    <button class="ctl" id="muteBtn" type="button" aria-label="كتم الصوت أو تشغيله">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9H4zm12.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15zm-2-7.6v2.1a5.5 5.5 0 0 1 0 11v2.1a7.5 7.5 0 0 0 0-15.2z"/></svg>
+      <span id="muteLabel">الصوت يعمل</span>
+    </button>
+    <button class="ctl" id="restartBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1.8L6.8 6 12 10.2V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+      إعادة
+    </button>
+  </div>
+
+  <p class="tap-hint">في لوحة الخلية الأخيرة: اضغط أي عضيّة — النواة، الميتوكوندريا، جهاز جولجي… — لتسمع شرحها، ثم أكمل الدرس من نفس النقطة.</p>
+</div>
+
+<script src="clips-01.js"></script>
+<script src="clips-02.js"></script>
+<script src="clips-03.js"></script>
+<script src="clips-04.js"></script>
+<script src="clips-05.js"></script>
+<script src="clips-06.js"></script>
+<script src="clips-07.js"></script>
+<script src="clips-08.js"></script>
+<script>
+/* Recorded Arabic voice clips embedded so this page is a single self-contained file (works standalone, e.g. on GitHub Pages). */
+var AUDIO_CLIPS={
+"step-01":window.__CLIPS[0],
+"step-02":window.__CLIPS[1],
+"step-03":window.__CLIPS[2],
+"step-04":window.__CLIPS[3],
+"step-05":window.__CLIPS[4],
+"step-06":window.__CLIPS[5],
+"step-07":window.__CLIPS[6],
+"step-08":window.__CLIPS[7],
+"step-09":window.__CLIPS[8],
+"step-10":window.__CLIPS[9],
+"step-11":window.__CLIPS[10],
+"step-12":window.__CLIPS[11],
+"step-13":window.__CLIPS[12],
+"step-14":window.__CLIPS[13],
+"answer-01":window.__CLIPS[14],
+"answer-02":window.__CLIPS[15],
+"answer-03":window.__CLIPS[16],
+"answer-04":window.__CLIPS[17],
+"answer-05":window.__CLIPS[18],
+"answer-06":window.__CLIPS[19],
+"answer-07":window.__CLIPS[20],
+"answer-08":window.__CLIPS[21],
+"answer-09":window.__CLIPS[22],
+"answer-10":window.__CLIPS[23],
+"answer-11":window.__CLIPS[24],
+"answer-12":window.__CLIPS[25],
+"answer-13":window.__CLIPS[26],
+"answer-fallback":window.__CLIPS[27],
+"org-er":window.__CLIPS[28],
+"org-golgi":window.__CLIPS[29],
+"org-lysosome":window.__CLIPS[30],
+"org-membrane":window.__CLIPS[31],
+"org-mito":window.__CLIPS[32],
+"org-nucleus":window.__CLIPS[33],
+"org-vacuole":window.__CLIPS[34]
+};
+</script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var board=$("board"), pen=$("pen"), caption=$("caption"),
+      stepLabel=$("stepLabel"), progressBar=$("progressBar"),
+      overlay=$("overlay"), panel=$("panel"),
+      playBtn=$("playBtn"), playIcon=$("playIcon"), playLabel=$("playLabel"),
+      interruptBtn=$("interruptBtn"), muteBtn=$("muteBtn"), muteLabel=$("muteLabel"),
+      restartBtn=$("restartBtn"), resumeBtn=$("resumeBtn");
+
+  var ICON_PLAY="M7 4.5v15l13-7.5z", ICON_PAUSE="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z";
+
+  var state={ started:false, playing:false, paused:false, interrupted:false,
+              finished:false, muted:false, gen:0, step:0, resumeWaiters:[] };
+
+  /* ---------- speech: recorded Arabic clips, device voice only as fallback ---------- */
+  var voiceAudio=$("voiceAudio"), audioNote=$("audioNote");
+  voiceAudio.src=AUDIO_CLIPS["step-01"];
+  var arVoice=null, hasAnyVoice=false, clipToken=0, preloaded={};
+  function pickVoice(){
+    try{
+      var vs=window.speechSynthesis.getVoices();
+      hasAnyVoice=vs.length>0;
+      for(var i=0;i<vs.length;i++){ if(vs[i].lang && vs[i].lang.toLowerCase().indexOf("ar")===0){ arVoice=vs[i]; break; } }
+    }catch(e){}
+  }
+  if("speechSynthesis" in window){ pickVoice(); window.speechSynthesis.onvoiceschanged=pickVoice; }
+
+  function estimateMs(text){ return Math.max(2400, Math.min(8200, text.length*82)); }
+  function showAudioNote(){ audioNote.hidden=false; }
+  function preloadClip(src){
+    if(!src || preloaded[src]) return;
+    var a=new Audio(); a.preload="auto"; a.src=src; preloaded[src]=a;
+  }
+  function stopAudio(){
+    clipToken++;
+    try{ voiceAudio.pause(); }catch(e){}
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+  /* Prime the audio element inside the user's tap so later programmatic
+     play() calls are allowed (iOS/Android autoplay policy). */
+  function unlockAudio(){
+    try{
+      voiceAudio.muted=true;
+      var p=voiceAudio.play();
+      var settle=function(){
+        try{ voiceAudio.pause(); voiceAudio.currentTime=0; }catch(e){}
+        voiceAudio.muted=state.muted;
+      };
+      if(p && p.then) p.then(settle, settle); else settle();
+    }catch(e){ voiceAudio.muted=state.muted; }
+  }
+
+  function setCaption(text){
+    caption.innerHTML="";
+    text.split(/\s+/).forEach(function(w){
+      var s=document.createElement("span"); s.className="w"; s.textContent=w;
+      caption.appendChild(s); caption.appendChild(document.createTextNode(" "));
+    });
+  }
+  function captionProgress(frac){
+    var words=caption.querySelectorAll(".w"); if(!words.length) return;
+    var upto=Math.floor(frac*words.length);
+    words.forEach(function(w,i){
+      w.classList.toggle("said", i<upto);
+      w.classList.toggle("now", i===upto && frac<1);
+    });
+  }
+  function captionDone(){
+    caption.querySelectorAll(".w").forEach(function(w){ w.classList.add("said"); w.classList.remove("now"); });
+  }
+
+  function synthSpeak(text, onEnd){
+    pickVoice();
+    if(!("speechSynthesis" in window) || !hasAnyVoice){ onEnd(); return; }
+    try{
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang = arVoice ? arVoice.lang : "ar-SA";
+      if(arVoice) u.voice=arVoice;
+      u.rate=0.94; u.pitch=1;
+      u.onend=onEnd; u.onerror=onEnd;
+      window.speechSynthesis.speak(u);
+    }catch(e){ onEnd(); }
+  }
+
+  /* Play a recorded clip in sync with the caption. Resolves
+     "done" | "interrupted" | "aborted". Falls back to the device
+     voice (with a visible notice) only if the clip cannot play. */
+  function speakOnce(text, gen, src){
+    setCaption(text);
+    var est=estimateMs(text), elapsed=0, last=performance.now();
+    var mode="clip", ended=false, playPending=false, fallbackStarted=false;
+    var token=++clipToken;
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    try{
+      voiceAudio.pause();
+      if(voiceAudio.getAttribute("src")!==src) voiceAudio.src=src;
+      voiceAudio.currentTime=0;
+      voiceAudio.muted=state.muted;
+    }catch(e){ mode="fallback"; }
+
+    function startFallback(){
+      if(mode!=="clip" || token!==clipToken) return;
+      mode="fallback"; showAudioNote();
+      try{ voiceAudio.pause(); }catch(e){}
+      if(!state.muted && !fallbackStarted){
+        fallbackStarted=true;
+        synthSpeak(text, function(){ ended=true; });
+      } else { ended=true; }
+    }
+    voiceAudio.onended=function(){ if(token===clipToken && mode==="clip") ended=true; };
+    voiceAudio.onerror=function(){ if(token===clipToken) startFallback(); };
+
+    return new Promise(function(resolve){
+      (function poll(){
+        var now=performance.now(), dt=now-last; last=now;
+        if(gen!==state.gen || token!==clipToken){ resolve("aborted"); return; }
+        if(state.interrupted){
+          try{ voiceAudio.pause(); }catch(e){}
+          if("speechSynthesis" in window) window.speechSynthesis.cancel();
+          resolve("interrupted"); return;
+        }
+        if(!state.paused) elapsed+=dt;
+        voiceAudio.muted=state.muted;
+
+        if(mode==="clip"){
+          if(state.paused){
+            if(!voiceAudio.paused) voiceAudio.pause();
+          } else if(!ended && voiceAudio.paused && !playPending){
+            playPending=true;
+            var p;
+            try{ p=voiceAudio.play(); }catch(e){ playPending=false; startFallback(); }
+            if(p && p.then){
+              p.then(function(){ playPending=false; }, function(err){
+                playPending=false;
+                if(err && err.name==="AbortError") return; /* pause raced play; poll retries */
+                startFallback();
+              });
+            } else playPending=false;
+          }
+          var dur=voiceAudio.duration;
+          if(dur && isFinite(dur) && dur>0){
+            captionProgress(Math.min(1, voiceAudio.currentTime/dur));
+            if(voiceAudio.currentTime>=dur-0.05) ended=true;
+            /* clip stalled far beyond its own length: do not hang the lesson */
+            if(elapsed>dur*1000+6000) ended=true;
+          } else {
+            captionProgress(Math.min(1, elapsed/est));
+            if(elapsed>est+8000) startFallback();
+          }
+        } else {
+          captionProgress(Math.min(1, elapsed/est));
+        }
+
+        if(ended && (mode==="clip" || elapsed>=est*0.72) || elapsed>=est*2.2+6000){
+          captionDone(); resolve("done"); return;
+        }
+        setTimeout(poll, 90);
+      })();
+    });
+  }
+
+  /* speak a side answer (panel / organelle tap), not part of the timeline */
+  function speakSide(text, src){
+    var token=++clipToken;
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    function fallback(){
+      if(token!==clipToken) return;
+      showAudioNote();
+      if(!state.muted) synthSpeak(text, function(){});
+    }
+    if(!src){ fallback(); return; }
+    try{
+      voiceAudio.pause();
+      if(voiceAudio.getAttribute("src")!==src) voiceAudio.src=src;
+      voiceAudio.currentTime=0;
+      voiceAudio.muted=state.muted;
+      voiceAudio.onended=null;
+      voiceAudio.onerror=function(){ if(token===clipToken) fallback(); };
+      var p=voiceAudio.play();
+      if(p && p.catch) p.catch(function(err){
+        if(err && err.name==="AbortError") return;
+        fallback();
+      });
+    }catch(e){ fallback(); }
+  }
+
+  /* ---------- timing helpers (pause/interrupt aware) ---------- */
+  function wait(ms, gen){
+    var elapsed=0, last=performance.now();
+    return new Promise(function(resolve){
+      (function poll(){
+        var now=performance.now(), dt=now-last; last=now;
+        if(gen!==state.gen){ resolve(false); return; }
+        if(!state.paused && !state.interrupted) elapsed+=dt;
+        if(elapsed>=ms){ resolve(true); return; }
+        setTimeout(poll, 50);
+      })();
+    });
+  }
+  /* animate fn(progress 0..1) over dur, frozen while paused/interrupted */
+  function animateValue(dur, gen, fn){
+    var elapsed=0, last=performance.now();
+    return new Promise(function(resolve){
+      fn(0);
+      (function frame(now){
+        var dt=now-last; last=now;
+        if(gen!==state.gen){ resolve(false); return; }
+        if(!state.paused && !state.interrupted) elapsed+=dt;
+        var p=Math.min(1, elapsed/dur);
+        fn(p);
+        if(p>=1){ resolve(true); return; }
+        requestAnimationFrame(frame);
+      })(performance.now());
+    });
+  }
+  function ease(p){ return p<.5 ? 2*p*p : 1-Math.pow(-2*p+2,2)/2; }
+
+  /* ---------- pen ---------- */
+  function penTo(x,y){ pen.style.transform="translate("+(x-14)+"px,"+(y-46)+"px)"; }
+  function penShow(v){ pen.classList.toggle("on", !!v); }
+  function svgPointToBoard(svg, pt){
+    var r=svg.getBoundingClientRect(), b=board.getBoundingClientRect();
+    var vb=svg.viewBox.baseVal;
+    var scale=Math.min(r.width/vb.width, r.height/vb.height);
+    var ox=r.left-b.left+(r.width-vb.width*scale)/2;
+    var oy=r.top-b.top+(r.height-vb.height*scale)/2;
+    return { x:ox+(pt.x-vb.x)*scale, y:oy+(pt.y-vb.y)*scale };
+  }
+  /* draw an SVG path stroke with the pen riding its tip */
+  function drawPath(path, dur, gen){
+    var len=path.getTotalLength(), svg=path.ownerSVGElement;
+    path.style.strokeDasharray=len; path.style.strokeDashoffset=len;
+    penShow(true);
+    return animateValue(dur, gen, function(p){
+      var e=ease(p);
+      path.style.strokeDashoffset=len*(1-e);
+      var pt=path.getPointAtLength(len*e);
+      var bp=svgPointToBoard(svg, pt);
+      penTo(bp.x, bp.y);
+    });
+  }
+  function penHopToEl(el, gen){
+    var r=el.getBoundingClientRect(), b=board.getBoundingClientRect();
+    var x=r.left-b.left+r.width/2, y=r.top-b.top+r.height/2;
+    penShow(true);
+    return animateValue(420, gen, function(p){
+      /* small arc hop; start point captured lazily */
+      if(p===0){ penHopToEl._sx=penHopToEl._x||x; penHopToEl._sy=penHopToEl._y||y; }
+      var e=ease(p);
+      var cx=penHopToEl._sx+(x-penHopToEl._sx)*e;
+      var cy=penHopToEl._sy+(y-penHopToEl._sy)*e - Math.sin(p*Math.PI)*26;
+      penHopToEl._x=cx; penHopToEl._y=cy; penTo(cx,cy);
+    });
+  }
+
+  function show(el){ if(el) el.classList.add("shown"); }
+  function highlightOrg(id){
+    document.querySelectorAll(".org.hl").forEach(function(o){ o.classList.remove("hl"); });
+    if(id){ var el=$(id); if(el) el.classList.add("hl"); }
+  }
+  function switchScene(id, gen){
+    document.querySelectorAll(".scene").forEach(function(s){ s.classList.toggle("active", s.id===id); });
+    return wait(620, gen);
+  }
+
+  /* ---------- lesson steps ---------- */
+  var rows=document.querySelectorAll("#cmpTable tr[data-row]");
+  var headCells=document.querySelectorAll("#cmpTable th[data-cell]");
+
+  function revealCells(cells, gen){
+    var chain=Promise.resolve();
+    cells.forEach(function(c){
+      chain=chain.then(function(){
+        show(c);
+        c.classList.add("cell-hl");
+        return wait(340, gen).then(function(){ c.classList.remove("cell-hl"); });
+      });
+    });
+    return chain;
+  }
+
+  var steps=[
+    { scene:"sceneA",
+      text:"أهلاً بك! درسنا اليوم عن الخلية، أصغر وحدة حيّة في جسمك، وهي التي تبني كل الكائنات الحية.",
+      visual:function(gen){
+        var title=$("lessonTitle"), r=title.getBoundingClientRect(), b=board.getBoundingClientRect();
+        penShow(true);
+        return animateValue(1500, gen, function(p){
+          var e=ease(p);
+          title.style.clipPath="inset(0 0 0 "+((1-e)*100)+"%)";
+          penTo(r.right-b.left-e*r.width, r.top-b.top+r.height*0.72);
+        }).then(function(){ show($("lessonSub")); return wait(350,gen); });
+      }},
+    { scene:"sceneA",
+      text:"تتكوّن الخلية من ثلاثة أجزاء رئيسية، سنرسمها معاً في مخطط بسيط.",
+      visual:function(gen){ show($("boxRoot")); return penHopToEl($("boxRoot"),gen).then(function(){return wait(300,gen);}); }},
+    { scene:"sceneA",
+      text:"أولاً: النواة، وهي مركز التحكّم الذي يدير كل نشاطات الخلية.",
+      visual:function(gen){
+        return drawPath($("linkNucleus"),850,gen).then(function(){
+          show($("jointDot")); show($("boxNucleus")); return wait(320,gen);
+        });
+      }},
+    { scene:"sceneA",
+      text:"ثانياً: السيتوبلازم، وهو الوسط الهلامي الذي تحدث فيه معظم التفاعلات الحيوية.",
+      visual:function(gen){
+        return drawPath($("linkCyto"),700,gen).then(function(){
+          show($("boxCyto")); return wait(320,gen);
+        });
+      }},
+    { scene:"sceneA",
+      text:"ثالثاً: الغشاء الخلوي، حارس الخلية الذي يتحكّم بما يدخل إليها وما يخرج منها.",
+      visual:function(gen){
+        return drawPath($("linkMembrane"),850,gen).then(function(){
+          show($("boxMembrane")); return wait(420,gen);
+        });
+      }},
+    { scene:"sceneB",
+      text:"لكن انتبه: الخلية النباتية تختلف عن الخلية الحيوانية. لنقارن بينهما في جدول.",
+      visual:function(gen){
+        penShow(false); show($("tableTitle"));
+        return wait(450,gen).then(function(){ return revealCells(Array.prototype.slice.call(headCells),gen); });
+      }},
+    { scene:"sceneB",
+      text:"الجدار الخلوي: موجود في النباتية ويعطيها الصلابة، وغير موجود في الحيوانية.",
+      visual:function(gen){ return revealCells(Array.prototype.slice.call(rows[0].querySelectorAll("[data-cell]")),gen); }},
+    { scene:"sceneB",
+      text:"البلاستيدات الخضراء: موجودة في النباتية وتصنع الغذاء بعملية البناء الضوئي، وغائبة عن الحيوانية.",
+      visual:function(gen){ return revealCells(Array.prototype.slice.call(rows[1].querySelectorAll("[data-cell]")),gen); }},
+    { scene:"sceneB",
+      text:"الفجوة العصارية كبيرة واحدة في النباتية، وصغيرة أو غائبة في الحيوانية. وشكل النباتية ثابت منتظم، بينما الحيوانية متغيّرة ومرنة.",
+      visual:function(gen){
+        return revealCells(Array.prototype.slice.call(rows[2].querySelectorAll("[data-cell]")),gen)
+          .then(function(){ return revealCells(Array.prototype.slice.call(rows[3].querySelectorAll("[data-cell]")),gen); })
+          .then(function(){ show($("tableSummary")); return wait(350,gen); });
+      }},
+    { scene:"sceneC",
+      text:"والآن، لندخل داخل الخلية الحيوانية ونرى عضيّاتها عن قرب. هذا الغشاء الخلوي يحيط بها، وداخله السيتوبلازم.",
+      visual:function(gen){
+        show($("cellTitle"));
+        var mp=$("membranePath"), len=mp.getTotalLength();
+        /* membrane draws itself, fill fades in behind it */
+        mp.style.strokeDasharray=len; mp.style.strokeDashoffset=len;
+        return drawPath(mp,1500,gen).then(function(){
+          mp.style.strokeDasharray="none"; mp.style.strokeDashoffset="0";
+          return animateValue(800,gen,function(p){ mp.style.fillOpacity=ease(p); });
+        }).then(function(){
+          $("membraneInner").style.opacity=".55";
+          highlightOrg("orgMembrane"); return wait(300,gen);
+        });
+      }},
+    { scene:"sceneC",
+      text:"في الوسط تقع النواة، وفيها المادة الوراثية التي تحمل تعليمات بناء الخلية وتشغيلها.",
+      visual:function(gen){
+        show($("orgER")); 
+        return wait(250,gen).then(function(){
+          show($("orgNucleus")); highlightOrg("orgNucleus");
+          return penHopToEl($("orgNucleus"),gen);
+        });
+      }},
+    { scene:"sceneC",
+      text:"وهذه الميتوكوندريا، محطات الطاقة في الخلية، تحوّل الغذاء إلى طاقة تستعملها الخلية في كل أعمالها.",
+      visual:function(gen){
+        show($("orgMito")); highlightOrg("orgMito");
+        return penHopToEl($("orgMito"),gen).then(function(){ return wait(250,gen); });
+      }},
+    { scene:"sceneC",
+      text:"جهاز جولجي يغلّف المواد ويوزّعها، والفجوة تخزّن الماء والمواد، والريبوسومات الصغيرة تصنع البروتينات.",
+      visual:function(gen){
+        show($("orgGolgi")); highlightOrg("orgGolgi");
+        return wait(650,gen).then(function(){
+          show($("orgVacuole")); highlightOrg("orgVacuole");
+          return wait(650,gen);
+        }).then(function(){
+          show($("ribosomes")); highlightOrg(null); return wait(300,gen);
+        });
+      }},
+    { scene:"sceneC",
+      text:"أحسنت! هذه خريطة الخلية كاملة. الآن اضغط أي عضيّة لتسمع شرحها، أو قاطعني واسألني عن أي شيء.",
+      visual:function(gen){
+        show($("cellLabels")); penShow(false);
+        return wait(450,gen);
+      }}
+  ];
+
+  /* ---------- timeline ---------- */
+  function updateChrome(){
+    var n=steps.length;
+    stepLabel.textContent = state.finished ? "انتهى الدرس · اضغط أي عضيّة"
+      : state.started ? ("الخطوة "+(state.step+1)+" من "+n) : "جاهز للبدء";
+    progressBar.style.width = state.finished ? "100%"
+      : state.started ? ((state.step)/n*100)+"%" : "0%";
+    playIcon.querySelector("path").setAttribute("d",
+      (state.playing && !state.paused && !state.finished) ? ICON_PAUSE : ICON_PLAY);
+    playLabel.textContent = state.finished ? "إعادة الدرس"
+      : !state.started ? "تشغيل"
+      : state.paused ? "استئناف" : "إيقاف مؤقت";
+    interruptBtn.disabled = !(state.started && !state.finished);
+  }
+
+  function runLesson(gen){
+    state.playing=true; updateChrome();
+    var chain=Promise.resolve();
+    steps.forEach(function(step, i){
+      chain=chain.then(function(){
+        if(gen!==state.gen) return;
+        state.step=i; updateChrome();
+        var needSwitch=!$(step.scene).classList.contains("active");
+        var pre=needSwitch ? switchScene(step.scene,gen) : Promise.resolve();
+        return pre.then(function(){
+          if(gen!==state.gen) return;
+          return step.visual(gen);
+        }).then(function(){
+          if(gen!==state.gen) return;
+          /* speak; if interrupted mid-sentence, wait for resume then re-speak this step */
+          var clipSrc=AUDIO_CLIPS["step-"+(i+1<10?"0":"")+(i+1)];
+          if(i+1<steps.length) preloadClip(AUDIO_CLIPS["step-"+(i+2<10?"0":"")+(i+2)]);
+          function speakLoop(){
+            return speakOnce(step.text, gen, clipSrc).then(function(res){
+              if(res==="interrupted" && gen===state.gen){
+                return waitResume().then(function(){
+                  if(gen!==state.gen) return;
+                  return speakLoop();
+                });
+              }
+            });
+          }
+          return speakLoop();
+        }).then(function(){
+          if(gen===state.gen) progressBar.style.width=((i+1)/steps.length*100)+"%";
+        });
+      });
+    });
+    return chain.then(function(){
+      if(gen!==state.gen) return;
+      state.finished=true; state.playing=false; penShow(false);
+      updateChrome();
+    });
+  }
+  function waitResume(){
+    return new Promise(function(res){ state.resumeWaiters.push(res); });
+  }
+  function releaseResume(){
+    var w=state.resumeWaiters; state.resumeWaiters=[];
+    w.forEach(function(r){ r(); });
+  }
+
+  function resetBoard(){
+    document.getAnimations && document.getAnimations().forEach(function(a){ try{a.cancel();}catch(e){} });
+    document.querySelectorAll(".shown").forEach(function(el){ el.classList.remove("shown"); });
+    document.querySelectorAll(".cell-hl").forEach(function(el){ el.classList.remove("cell-hl"); });
+    highlightOrg(null);
+    $("lessonTitle").style.clipPath="inset(0 0 0 100%)";
+    ["linkNucleus","linkCyto","linkMembrane"].forEach(function(id){
+      var p=$(id), len=p.getTotalLength();
+      p.style.strokeDasharray=len; p.style.strokeDashoffset=len;
+    });
+    var mp=$("membranePath"), mlen=mp.getTotalLength();
+    mp.style.strokeDasharray=mlen; mp.style.strokeDashoffset=mlen; mp.style.fillOpacity=0;
+    $("membraneInner").style.opacity="0";
+    document.querySelectorAll(".scene").forEach(function(s){ s.classList.toggle("active", s.id==="sceneA"); });
+    panel.classList.remove("open");
+    penShow(false);
+    caption.innerHTML='<span class="placeholder">سيظهر هنا نص الشرح كلمةً كلمة مع الصوت…</span>';
+  }
+
+  function startLesson(){
+    state.gen++; var gen=state.gen;
+    unlockAudio();
+    if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    resetBoard();
+    state.started=true; state.finished=false; state.paused=false;
+    state.interrupted=false; state.step=0; releaseResume();
+    overlay.classList.add("hide");
+    updateChrome();
+    /* tiny delay so scene A layout is measurable for the pen */
+    setTimeout(function(){ if(gen===state.gen) runLesson(gen); }, 120);
+  }
+
+  /* ---------- controls ---------- */
+  $("bigPlay").addEventListener("click", startLesson);
+  playBtn.addEventListener("click", function(){
+    if(!state.started || state.finished){ startLesson(); return; }
+    if(state.interrupted) return;
+    state.paused=!state.paused;
+    if(state.paused){ try{ voiceAudio.pause(); }catch(e){} }
+    if("speechSynthesis" in window){
+      if(state.paused) window.speechSynthesis.pause();
+      else window.speechSynthesis.resume();
+    }
+    updateChrome();
+  });
+  restartBtn.addEventListener("click", startLesson);
+  muteBtn.addEventListener("click", function(){
+    state.muted=!state.muted;
+    muteLabel.textContent=state.muted ? "الصوت مكتوم" : "الصوت يعمل";
+    voiceAudio.muted=state.muted;
+    if(state.muted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
+
+  /* ---------- interrupt / Q&A ---------- */
+  var ANSWERS=[
+    { k:["ميتوكوندريا","طاقة"], a:"الميتوكوندريا هي محطة الطاقة في الخلية: تأخذ الغذاء والأكسجين وتحوّلهما إلى طاقة على شكل جزيئات ATP، تستعملها الخلية في الحركة والبناء وكل أعمالها. وكلما نشطت الخلية أكثر، زاد عدد الميتوكوندريا فيها." },
+    { k:["نواة","وراث"], a:"النواة هي مركز تحكّم الخلية: تحتوي المادة الوراثية DNA التي تحمل تعليمات بناء البروتينات وتشغيل الخلية، وتنظّم نموّها وانقسامها. بدون النواة لا تستطيع الخلية أن تعمل أو تتكاثر." },
+    { k:["نباتية","حيوانية","الفرق"], a:"أهم الفروق: الخلية النباتية فيها جدار خلوي صلب وبلاستيدات خضراء تصنع الغذاء بالبناء الضوئي وفجوة كبيرة واحدة، وشكلها ثابت منتظم. أما الحيوانية فلا جدار ولا بلاستيدات فيها، وفجوتها صغيرة أو غائبة، وشكلها متغيّر ومرن." },
+    { k:["غشاء"], a:"الغشاء الخلوي غشاء رقيق مرن يحيط بالخلية ويفصلها عن محيطها، وهو نصف منفذ: يسمح بمرور المواد النافعة كالماء والأكسجين، ويمنع أو ينظّم مرور غيرها، فيحافظ على توازن الخلية الداخلي." },
+    { k:["سيتوبلازم"], a:"السيتوبلازم مادة هلامية تملأ الخلية وتسبح فيها العضيّات، وتحدث فيه معظم التفاعلات الكيميائية الحيوية، وينقل المواد بين أجزاء الخلية." },
+    { k:["بلاستيد","بناء ضوئي","تمثيل"], a:"البلاستيدات الخضراء عضيّات توجد في الخلية النباتية فقط، تحتوي صبغة الكلوروفيل الخضراء، وتقوم بعملية البناء الضوئي: تحوّل ضوء الشمس والماء وثاني أكسيد الكربون إلى غذاء (سكر) وأكسجين." },
+    { k:["جدار"], a:"الجدار الخلوي طبقة صلبة تحيط بالخلية النباتية من الخارج، فوق الغشاء الخلوي، مكوّنة غالباً من السليلوز. يعطي الخلية شكلاً ثابتاً وحماية ودعماً، لكنه لا يتحكّم بمرور المواد مثل الغشاء." },
+    { k:["فجوة"], a:"الفجوة العصارية كيس يخزّن الماء والمواد الغذائية والفضلات. في الخلية النباتية كبيرة واحدة وتحافظ على امتلاء الخلية وصلابتها، أما في الحيوانية فصغيرة أو غائبة." },
+    { k:["ريبوسوم","بروتين"], a:"الريبوسومات حبيبات صغيرة جداً تصنع البروتينات التي تحتاجها الخلية، وتوجد حرة في السيتوبلازم أو ملتصقة بالشبكة الإندوبلازمية." },
+    { k:["جولجي"], a:"جهاز جولجي يشبه مكتب بريد الخلية: يستقبل المواد من الشبكة الإندوبلازمية، يعدّلها ويغلّفها في حويصلات، ثم يوزّعها إلى أماكنها داخل الخلية أو خارجها." },
+    { k:["شبكة","إندوبلازمية"], a:"الشبكة الإندوبلازمية شبكة أغشية حول النواة تنقل المواد داخل الخلية. الخشنة منها تحمل الريبوسومات وتصنع البروتينات، والملساء تصنع الدهون وتزيل السموم." },
+    { k:["ليسوسوم","هضم"], a:"الليسوسومات أكياس صغيرة فيها إنزيمات هاضمة تفكّك المواد التالفة والجراثيم التي تدخل الخلية، فهي بمثابة جهاز التنظيف والهضم داخلها." },
+    { k:["حجم","صغيرة","أراها","المجهر"], a:"الخلية صغيرة جداً، غالباً بين ١٠ و١٠٠ ميكرومتر، فلا تُرى بالعين المجردة بل بالمجهر. صغر حجمها يساعدها على تبادل المواد بسرعة مع محيطها عبر الغشاء." }
+  ];
+  function answerFor(q){
+    q=(q||"").trim();
+    for(var i=0;i<ANSWERS.length;i++){
+      for(var j=0;j<ANSWERS[i].k.length;j++){
+        if(q.indexOf(ANSWERS[i].k[j])!==-1)
+          return { a:ANSWERS[i].a, audio:AUDIO_CLIPS["answer-"+(i+1<10?"0":"")+(i+1)] };
+      }
+    }
+    return { audio:AUDIO_CLIPS["answer-fallback"], a:"سؤال جميل! هذا خارج نطاق درسنا القصير عن الخلية، ولا أريد أن أخمّن وأعلّمك خطأ. جرّب أن تسألني عن النواة أو الميتوكوندريا أو الغشاء الخلوي أو الفرق بين الخلية النباتية والحيوانية." };
+  }
+
+  function openPanel(title, answer, showAsk){
+    $("panelTitle").textContent=title;
+    $("panelAnswer").textContent=answer;
+    $("panelChips").style.display=showAsk ? "flex" : "none";
+    $("askForm").style.display=showAsk ? "flex" : "none";
+    resumeBtn.textContent=state.finished ? "إغلاق" : "أكمل الدرس من نفس النقطة";
+    panel.classList.add("open");
+  }
+  function interruptLesson(title, answer, showAsk){
+    if(state.started && !state.finished && !state.interrupted){
+      state.interrupted=true;
+      try{ voiceAudio.pause(); }catch(e){}
+      if("speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+    openPanel(title, answer, showAsk);
+    updateChrome();
+  }
+  interruptBtn.addEventListener("click", function(){
+    interruptLesson("تفضّل، اسألني",
+      "أوقفتُ الدرس عند نفس النقطة. اسأل عن أي شيء في درس الخلية، وسنكمل من حيث توقفنا.", true);
+  });
+  function ask(q){
+    if(!q || !q.trim()) return;
+    var r=answerFor(q);
+    $("panelTitle").textContent=q.trim();
+    $("panelAnswer").textContent=r.a;
+    speakSide(r.a, r.audio);
+  }
+  document.querySelectorAll("#panelChips .chip").forEach(function(chip){
+    chip.addEventListener("click", function(){ ask(chip.textContent); });
+  });
+  $("askForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var v=$("askInput").value; $("askInput").value="";
+    ask(v);
+  });
+  resumeBtn.addEventListener("click", function(){
+    panel.classList.remove("open");
+    stopAudio();
+    if(state.interrupted){
+      state.interrupted=false;
+      releaseResume();
+    }
+    updateChrome();
+  });
+
+  /* ---------- organelle tap ---------- */
+  var ORG_INFO={
+    nucleus:{ t:"النواة", a:"النواة هي مركز تحكّم الخلية: تحتوي المادة الوراثية DNA التي تحمل تعليمات بناء البروتينات وتشغيل الخلية، وتنظّم نموّها وانقسامها. النقطة الداكنة داخلها هي النويّة، وتصنع مكوّنات الريبوسومات." },
+    mito:{ t:"الميتوكوندريا", a:"الميتوكوندريا محطات الطاقة في الخلية: تحوّل الغذاء والأكسجين إلى طاقة على شكل ATP. طيّاتها الداخلية تزيد مساحة السطح لتوليد طاقة أكثر، وكلما نشطت الخلية زاد عددها." },
+    membrane:{ t:"الغشاء الخلوي والسيتوبلازم", a:"الغشاء الخلوي يحيط بالخلية وهو نصف منفذ يتحكّم بما يدخل ويخرج. وداخله السيتوبلازم، الوسط الهلامي الذي تسبح فيه العضيّات وتحدث فيه معظم التفاعلات الحيوية." },
+    er:{ t:"الشبكة الإندوبلازمية", a:"شبكة الأغشية حول النواة تنقل المواد داخل الخلية. الخشنة منها تحمل الريبوسومات وتصنع البروتينات، والملساء تصنع الدهون وتزيل السموم." },
+    golgi:{ t:"جهاز جولجي", a:"جهاز جولجي مكتب بريد الخلية: يستقبل المواد، يعدّلها ويغلّفها في حويصلات صغيرة، ثم يوزّعها إلى أماكنها داخل الخلية أو يرسلها إلى خارجها." },
+    vacuole:{ t:"الفجوة العصارية", a:"الفجوة كيس يخزّن الماء والمواد الغذائية والفضلات. في الخلية الحيوانية صغيرة، أما في النباتية فكبيرة واحدة وتحافظ على امتلاء الخلية وصلابتها." },
+    lysosome:{ t:"الليسوسوم", a:"الليسوسوم كيس صغير مليء بإنزيمات هاضمة تفكّك المواد التالفة والجراثيم، فهو جهاز التنظيف والهضم داخل الخلية." }
+  };
+  document.querySelectorAll("[data-org]").forEach(function(el){
+    el.addEventListener("click", function(){
+      if(!$("sceneC").classList.contains("active")) return;
+      var info=ORG_INFO[el.getAttribute("data-org")];
+      if(!info) return;
+      var gid=el.id || null;
+      highlightOrg(gid);
+      interruptLesson(info.t, info.a, false);
+      speakSide(info.a, AUDIO_CLIPS["org-"+el.getAttribute("data-org")]);
+    });
+  });
+
+  /* init */
+  resetBoard();
+  updateChrome();
+})();
+</script>
 </body>
 </html>
